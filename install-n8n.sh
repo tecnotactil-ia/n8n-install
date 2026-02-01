@@ -1,7 +1,5 @@
 #!/bin/bash
-# Script de instalación de n8n - Ejecución remota
-# Este script se ejecuta en el VPS
-
+# Script de instalación de n8n - Versión corregida
 set -e
 
 echo "=========================================="
@@ -9,9 +7,7 @@ echo "🚀 INSTALACIÓN DE n8n - VPS n8n.tecnotactil.com"
 echo "=========================================="
 echo ""
 
-# Variables
 N8N_DIR="/root/n8n"
-DOMAIN="n8n.tecnotactil.com"
 ADMIN_PASSWORD="TuContraseñaN8n123!"
 DB_PASSWORD="TuPasswordPostgres456!"
 ENCRYPTION_KEY="ClaveEncriptacion32Caracteres123!"
@@ -37,7 +33,6 @@ mkdir -p $N8N_DIR/data $N8N_DIR/pgdata
 echo "5️⃣ Configurando Docker Compose..."
 cat > $N8N_DIR/docker-compose.yml << 'EOFCOMPOSE'
 version: '3.8'
-
 services:
   n8n:
     image: n8nio/n8n:latest
@@ -51,7 +46,7 @@ services:
       - N8N_HOST=0.0.0.0
       - N8N_PORT=5678
       - N8N_PROTOCOL=https
-      - WEBHOOK_URL=https://$DOMAIN/
+      - WEBHOOK_URL=https://n8n.tecnotactil.com/
       - N8N_BASIC_AUTH_ACTIVE=true
       - N8N_BASIC_AUTH_USER=admin
       - N8N_BASIC_AUTH_PASSWORD=$ADMIN_PASSWORD
@@ -71,7 +66,6 @@ services:
       - postgres
     networks:
       - n8n-network
-
   postgres:
     image: postgres:15-alpine
     container_name: n8n-postgres
@@ -84,7 +78,6 @@ services:
       - $N8N_DIR/pgdata:/var/lib/postgresql/data
     networks:
       - n8n-network
-
 networks:
   n8n-network:
     driver: bridge
@@ -102,19 +95,17 @@ systemctl start nginx
 echo "8️⃣ Configurando Nginx como proxy inverso..."
 cat > /etc/nginx/sites-available/n8n << 'EOFNginx'
 server {
-    server_name $DOMAIN;
+    server_name n8n.tecnotactil.com;
     listen 80;
     listen [::]:80;
     return 301 https://\$host\$request_uri;
 }
-
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
-    server_name $DOMAIN;
-
-    ssl_certificate /etc/letsencrypt/live/$DOMAIN/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/$DOMAIN/privkey.pem;
+    server_name n8n.tecnotactil.com;
+    ssl_certificate /etc/letsencrypt/live/n8n.tecnotactil.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/n8n.tecnotactil.com/privkey.pem;
     ssl_session_timeout 1d;
     ssl_session_cache shared:SSL:50m;
     ssl_session_tickets off;
@@ -122,7 +113,6 @@ server {
     ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
     ssl_prefer_server_ciphers off;
     add_header Strict-Transport-Security "max-age=63072000" always;
-
     location / {
         proxy_pass http://127.0.0.1:5678;
         proxy_http_version 1.1;
@@ -136,7 +126,6 @@ server {
         proxy_read_timeout 300s;
         proxy_connect_timeout 75s;
     }
-
     client_max_body_size 50M;
 }
 EOFNginx
@@ -151,7 +140,7 @@ snap install --classic certbot
 ln -sf /snap/bin/certbot /usr/bin/certbot
 
 echo "🔟 Configurando SSL Let's Encrypt..."
-certbot --nginx -d $DOMAIN --non-interactive --agree-tos -m soporte@tecnotactil.com || true
+certbot --nginx -d n8n.tecnotactil.com --non-interactive --agree-tos -m soporte@tecnotactil.com || echo "SSL might need manual setup"
 
 echo "1️⃣1️⃣ Configurando Firewall..."
 ufw allow 22/tcp
@@ -163,17 +152,9 @@ echo "=========================================="
 echo "✅ INSTALACIÓN COMPLETA"
 echo "=========================================="
 echo ""
-echo "📋 INFORMACIÓN DE ACCESO:"
-echo "   URL: https://$DOMAIN"
+echo "📋 ACCESO:"
+echo "   URL: https://n8n.tecnotactil.com"
 echo "   Usuario: admin"
 echo "   Contraseña: $ADMIN_PASSWORD"
 echo ""
-echo "📁 ARCHIVOS:"
-echo "   n8n: $N8N_DIR"
-echo "   Logs: docker compose -f $N8N_DIR/docker-compose.yml logs -f"
-echo ""
-echo "🔄 COMANDOS ÚTILES:"
-echo "   Reiniciar: cd $N8N_DIR && docker compose restart"
-echo "   Ver logs: cd $N8N_DIR && docker compose logs -f n8n"
-echo "   Detener: cd $N8N_DIR && docker compose down"
-echo ""
+echo "📁 Directorio: $N8N_DIR"
